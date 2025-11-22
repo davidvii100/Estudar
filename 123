@@ -1,0 +1,361 @@
+import { useState } from "react";
+
+/***************************
+ * TYPES
+ ***************************/
+type McQuestion = { question: string; options: string[]; answer: number };
+type TfQuestion = { statement: string; answer: boolean };
+type OpenQuestion = {
+  question: string;
+  hint?: string;
+  samples: { label: string; text: string }[];
+};
+
+type Stage = "mc" | "tf" | "open" | "done";
+
+/***************************
+ * QUESTION SETS
+ ***************************/
+const mcQuestions: McQuestion[] = [
+  {
+    question: "A ética ambiental defende que a natureza possui:",
+    options: [
+      "Apenas valor económico.",
+      "Apenas valor espiritual.",
+      "Valor intrínseco e merece respeito moral.",
+      "Valor apenas quando explorada racionalmente."
+    ],
+    answer: 2
+  },
+  {
+    question: "O que é um ecossistema?",
+    options: [
+      "Um conjunto de organismos vivos isolados.",
+      "A interação entre seres vivos e o meio onde vivem.",
+      "A soma de todas as espécies do planeta.",
+      "Um local onde só existem plantas."
+    ],
+    answer: 1
+  },
+  {
+    question: "A fragmentação de habitats provoca:",
+    options: [
+      "Aumento do fluxo genético.",
+      "Isolamento de populações e perda de biodiversidade.",
+      "Expansão natural das espécies.",
+      "Maior resistência ecológica."
+    ],
+    answer: 1
+  },
+  {
+    question: "A introdução de espécies invasoras pode causar:",
+    options: [
+      "Melhoria do equilíbrio ecológico.",
+      "Competição com espécies nativas e desequilíbrios.",
+      "Aumento automático da biodiversidade.",
+      "Apenas efeitos positivos no ecossistema."
+    ],
+    answer: 1
+  },
+  {
+    question: "O aquecimento global afeta principalmente:",
+    options: [
+      "O clima e a distribuição das espécies.",
+      "A rotação da Terra.",
+      "A composição química dos metais.",
+      "As marés lunares."
+    ],
+    answer: 0
+  },
+  {
+    question: "O conceito de 'natureza' é:",
+    options: [
+      "Um conceito estático e universal.",
+      "Um conceito que varia consoante a época histórica e o contexto cultural.",
+      "Exclusivamente biológico.",
+      "Sinónimo de meio ambiente artificial."
+    ],
+    answer: 1
+  },
+  {
+    question: "Para a ética ambiental, a natureza deve ser entendida como:",
+    options: [
+      "Apenas um recurso a explorar.",
+      "Um conjunto de leis físicas independentes do ser humano.",
+      "Uma totalidade viva com valor intrínseco.",
+      "Uma criação exclusivamente humana."
+    ],
+    answer: 2
+  },
+  {
+    question: "A valorização da natureza implica:",
+    options: [
+      "Exploração intensiva dos recursos naturais.",
+      "Reconhecimento do valor intrínseco e instrumental.",
+      "Substituição de ecossistemas naturais por urbanos.",
+      "Redução da proteção ambiental pelo desenvolvimento económico."
+    ],
+    answer: 1
+  },
+  {
+    question: "A perda de habitat resulta principalmente em:",
+    options: [
+      "Aumento da biodiversidade.",
+      "Extinção.",
+      "Melhoria genética.",
+      "Aquecimento global."
+    ],
+    answer: 1
+  },
+  {
+    question: "O termo biodiversidade refere-se a:",
+    options: [
+      "A variedade genética de uma única espécie.",
+      "A soma de todas as formas de vida, seus genes e ecossistemas.",
+      "Apenas às espécies em perigo de extinção.",
+      "À diversidade agrícola criada pelo ser humano."
+    ],
+    answer: 1
+  },
+  /* NOVAS PERGUNTAS */
+  {
+    question: "Qual destas práticas reduz a pegada ecológica?",
+    options: [
+      "Usar carros para pequenas distâncias",
+      "Reciclar e reutilizar materiais",
+      "Aumentar consumo energético",
+      "Cortar árvores em excesso"
+    ],
+    answer: 1
+  },
+  {
+    question: "O que é um recurso renovável?",
+    options: [
+      "Um recurso que nunca acaba",
+      "Um recurso que pode ser reposto pela natureza",
+      "Um recurso totalmente artificial",
+      "Um recurso usado apenas na indústria"
+    ],
+    answer: 1
+  }
+];
+
+const tfQuestions: TfQuestion[] = [
+  { statement: "Os ciclos biogeoquímicos mantêm equilíbrio.", answer: true },
+  { statement: "A água doce é infinita.", answer: false },
+  { statement: "A poluição atmosférica é causada apenas por processos naturais.", answer: false },
+
+  /* NOVAS VF */
+  { statement: "A reciclagem ajuda a reduzir resíduos.", answer: true },
+  { statement: "As espécies invasoras aumentam automaticamente a biodiversidade.", answer: false }
+];
+
+const openQuestions: OpenQuestion[] = [
+  {
+    question: "Explica porque a biodiversidade é importante.",
+    hint: "Pensa no equilíbrio ecológico.",
+    samples: [
+      { label: "Versão completa", text: "A biodiversidade mantém os ecossistemas equilibrados..." },
+      { label: "Versão média", text: "Ajuda a natureza a funcionar bem." },
+      { label: "Versão curta", text: "Importante para os seres vivos." }
+    ]
+  },
+  /* NOVA PERGUNTA */
+  {
+    question: "Dá um exemplo de ação humana que prejudica o ambiente.",
+    hint: "Pensa em poluição, desflorestação, lixo...",
+    samples: [
+      { label: "Versão completa", text: "A queima de combustíveis fósseis aumenta o CO2 e contribui para o aquecimento global." },
+      { label: "Versão média", text: "Deitar lixo no chão polui o ambiente." },
+      { label: "Versão curta", text: "Poluir faz mal ao ambiente." }
+    ]
+  }
+];
+
+/***************************
+ * SHUFFLE
+ ***************************/
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/***************************
+ * MAIN APP
+ ***************************/
+export default function App() {
+  const [stage, setStage] = useState<Stage>("mc");
+
+  const [mcIndex, setMcIndex] = useState(0);
+  const [mcSelected, setMcSelected] = useState<number | null>(null);
+  const [mcSubmitted, setMcSubmitted] = useState(false);
+
+  const [tfIndex, setTfIndex] = useState(0);
+  const [tfSelected, setTfSelected] = useState<boolean | null>(null);
+  const [tfSubmitted, setTfSubmitted] = useState(false);
+
+  const [openIndex, setOpenIndex] = useState(0);
+
+  const mc = mcQuestions[mcIndex];
+  const tf = tfQuestions[tfIndex];
+  const op = openQuestions[openIndex];
+
+  /*************** RENDER ***************/
+  return (
+    <div className="p-6 max-w-2xl mx-auto space-y-8">
+      <h1 className="text-3xl font-bold text-center">Quiz Completo</h1>
+
+      {/*************** MC ***************/}
+      {stage === "mc" && (
+        <div>
+          <p className="text-xl font-semibold mb-4">{mc.question}</p>
+
+          {mcSubmitted && (
+            <div className={`p-3 rounded-xl mb-4 font-bold ${mcSelected === mc.answer ? "bg-green-200 text-green-700" : "bg-red-200 text-red-700"}`}>
+              {mcSelected === mc.answer ? "Correto!" : `Incorreto. Resposta: ${mc.options[mc.answer]}`}
+            </div>
+          )}
+
+          <div className="space-y-3">
+            {mc.options.map((o, i) => (
+              <button
+                key={i}
+                onClick={() => !mcSubmitted && setMcSelected(i)}
+                className={`w-full p-3 rounded-xl border ${mcSubmitted ? (i === mc.answer ? "bg-green-200 border-green-600" : i === mcSelected ? "bg-red-200 border-red-600" : "bg-gray-50") : mcSelected === i ? "bg-blue-100 border-blue-600" : "bg-gray-50"}`}
+              >
+                {o}
+              </button>
+            ))}
+          </div>
+
+          {!mcSubmitted ? (
+            <button onClick={() => setMcSubmitted(true)} disabled={mcSelected === null} className="w-full bg-blue-600 text-white py-2 rounded-xl mt-4">Submeter</button>
+          ) : (
+            <button
+              className="w-full bg-green-600 text-white py-2 rounded-xl mt-4"
+              onClick={() => {
+                if (mcIndex === mcQuestions.length - 1) {
+                setStage("tf");
+                setMcIndex(0);
+                setMcSelected(null);
+                setMcSubmitted(false);
+              } else {
+                setMcIndex(mcIndex + 1);
+                setMcSelected(null);
+                setMcSubmitted(false);
+              }
+            }}
+            >
+              Próxima
+            </button>
+          )}
+        </div>
+      )}
+
+      {/*************** TF ****************/}
+      {stage === "tf" && (
+        <div>
+          <p className="text-xl font-semibold mb-4">{tf.statement}</p>
+
+          {tfSubmitted && (
+            <div className={`p-3 rounded-xl mb-4 font-bold ${tfSelected === tf.answer ? "bg-green-200 text-green-700" : "bg-red-200 text-red-700"}`}>
+              {tfSelected === tf.answer ? "Correto!" : tf.answer ? "Falso — é VERDADEIRO" : "Falso — é FALSO"}
+            </div>
+          )}
+
+          <div className="flex gap-3">
+            <button
+              onClick={() => !tfSubmitted && setTfSelected(true)}
+              className={`flex-1 p-3 rounded-xl border ${tfSelected === true ? "bg-blue-100 border-blue-600" : "bg-gray-50"}`}
+            >
+              Verdadeiro
+            </button>
+
+            <button
+              onClick={() => !tfSubmitted && setTfSelected(false)}
+              className={`flex-1 p-3 rounded-xl border ${tfSelected === false ? "bg-blue-100 border-blue-600" : "bg-gray-50"}`}
+            >
+              Falso
+            </button>
+          </div>
+
+          {!tfSubmitted ? (
+            <button
+              disabled={tfSelected === null}
+              onClick={() => setTfSubmitted(true)}
+              className="w-full bg-blue-600 text-white py-2 rounded-xl mt-4"
+            >
+              Submeter
+            </button>
+          ) : (
+            <button
+              className="w-full bg-green-600 text-white py-2 rounded-xl mt-4"
+              onClick={() => {
+                if (tfIndex === tfQuestions.length - 1) {
+                  setStage("open");
+                } else {
+                  setTfIndex(tfIndex + 1);
+                }
+                setTfSubmitted(false);
+                setTfSelected(null);
+              }}
+            >
+              Próxima
+            </button>
+          )}
+        </div>
+      )}
+
+      {/*************** OPEN ****************/}
+      {stage === "open" && (
+        <div>
+          <p className="text-xl font-semibold mb-4">{op.question}</p>
+          {op.hint && <p className="text-sm text-gray-600 mb-2">Dica: {op.hint}</p>}
+
+          <textarea rows={4} className="w-full border rounded-xl p-3 mb-4" placeholder="Escreve a tua resposta..."></textarea>
+
+          <p className="font-semibold mb-1">Exemplos de resposta:</p>
+          {op.samples.map((s, i) => (
+            <div key={i} className="border rounded-lg p-2 mb-2 bg-gray-50">
+              <p className="text-xs font-bold">{s.label}</p>
+              <p>{s.text}</p>
+            </div>
+          ))}
+
+          <button
+            className="w-full bg-green-600 text-white py-2 rounded-xl"
+            onClick={() => setStage("done")}
+          >
+            Terminar
+          </button>
+        </div>
+      )}
+
+      {/*************** DONE ****************/}
+      {stage === "done" && (
+        <div className="text-center space-y-4">
+          <h2 className="text-2xl font-bold">Fim do Quiz! 🎉</h2>
+          <button
+            className="bg-blue-600 text-white px-4 py-2 rounded-xl"
+            onClick={() => {
+              setStage("mc");
+              setMcIndex(0);
+              setTfIndex(0);
+              setOpenIndex(0);
+              setMcSelected(null);
+              setTfSelected(null);
+              setMcSubmitted(false);
+              setTfSubmitted(false);
+            }}
+          >
+            Recomeçar
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
